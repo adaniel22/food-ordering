@@ -1,58 +1,125 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Food Ordering API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A RESTful web service for a food ordering system, built with Laravel 13 and PHP 8.3.
+Customers can register, log in, browse restaurants and their menus, and place orders.
+Restaurant users can list the orders placed with their restaurant and update their status.
 
-## About Laravel
+## Requirements
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Docker + Docker Compose, **or**
+- PHP 8.3+ (with `pdo_sqlite`) and Composer 2
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Running with Docker
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+docker compose up --build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The API is available at `http://localhost:8000/api`.
+On the first start the container creates the SQLite database, runs the migrations and seeds demo data.
 
-## Contributing
+Run the tests inside the container:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+docker compose exec app php artisan test
+```
 
-## Code of Conduct
+## Running locally
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed
+php artisan serve
+```
 
-## Security Vulnerabilities
+## Demo users
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Role       | E-mail                 | Password | Note                           |
+|------------|------------------------|----------|--------------------------------|
+| Customer   | customer@example.com   | password |                                |
+| Restaurant | restaurant@example.com | password | Owner of "Pizza Place" (id: 1) |
 
-## License
+Authentication uses Laravel Sanctum bearer tokens: send `Authorization: Bearer <token>` with the token returned by `/auth/login` or `/auth/register`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Endpoints
+
+All routes are prefixed with `/api` (Laravel's API route convention), e.g. `POST /api/auth/login`.
+
+| Method | Path                      | Auth       | Description                                         |
+|--------|---------------------------|------------|-----------------------------------------------------|
+| POST   | /auth/register            | –          | Register a new customer, returns user + token       |
+| POST   | /auth/login               | –          | Log in, returns user + token                        |
+| GET    | /auth/who-am-i            | any user   | The authenticated user                              |
+| GET    | /restaurants              | –          | List of all restaurants                             |
+| GET    | /restaurants/{id}         | –          | Restaurant details including its menu               |
+| GET    | /restaurants/{id}/menu    | –          | Menu of the restaurant                              |
+| POST   | /orders                   | customer   | Place an order                                      |
+| GET    | /orders                   | any user   | Restaurant: orders of its restaurant(s); customer: own orders |
+| GET    | /orders/{id}              | owner      | Order details with customer and items               |
+| PATCH  | /orders/{id}              | restaurant | Update order status                                 |
+
+Example order request:
+
+```json
+{
+  "customerId": 1,
+  "restaurantId": 1,
+  "items": [
+    { "itemId": 1, "quantity": 2, "specialInstructions": "No onion" },
+    { "itemId": 3, "quantity": 1 }
+  ]
+}
+```
+
+Error responses: `401` unauthenticated, `403` not allowed, `404` not found, `409` invalid status transition, `422` validation error.
+
+## API documentation (OpenAPI / Swagger)
+
+The OpenAPI specification is generated from the code by [Scramble](https://scramble.dedoc.co/).
+
+- Interactive docs (while the app is running): `http://localhost:8000/docs/api`
+- Static specification: [`docs/openapi.json`](docs/openapi.json) (can also be opened in https://editor.swagger.io)
+
+## Database
+
+SQLite is used for simplicity (no separate database server needed). The tables are created by Laravel migrations (`database/migrations`).
+The resulting SQL schema is exported to [`database/schema.sql`](database/schema.sql).
+
+Tables: `users`, `restaurants`, `menu_items`, `orders`, `order_items` (+ Laravel/Sanctum system tables).
+
+## Tests
+
+```bash
+php artisan test
+```
+
+- **Unit tests** (`tests/Unit`): business logic in isolation (order total calculation, status transition rules).
+- **E2E tests** (`tests/Feature`): Laravel feature tests that call the endpoints through the full HTTP stack (routing, middleware, auth, validation, database) using an in-memory SQLite database.
+
+## Design decisions
+
+- **Roles:** a `role` column on `users` (`customer` / `restaurant`) backed by a PHP enum. Two roles did not justify a separate roles table or a permission package. Registration always creates a customer; the role cannot be set by the client. Restaurant users are created by the seeder.
+- **Menu:** a restaurant's menu is the set of its `menu_items` (one-to-many); a separate `menus` table was not needed. Menu items are not shared between restaurants, since each restaurant has its own prices and descriptions.
+- **Orders:** the unit price is copied into `order_items.unit_price` when the order is placed, so later menu price changes do not alter past orders. The total is calculated on the server and stored in `orders.total_price`. Prices are stored as integers (smallest currency unit).
+- **`customerId` in the request body:** kept as required by the specification, but it must match the authenticated user (otherwise `403`).
+- **Order items** must belong to the selected restaurant (otherwise `422`). Orders and their items are created in a database transaction.
+- **Status transitions:** `received → preparing → ready → delivered`, only forward and one step at a time; anything else returns `409 Conflict`.
+- **Access control:** only the restaurant owner can change an order's status; an order can be viewed by its customer or by the restaurant owner. Restaurant and menu browsing endpoints are public.
+- **Service layer:** order placement lives in `OrderService` (bound to `OrderServiceInterface` in `AppServiceProvider`), keeping the controller thin and the logic testable.
+- **Responses:** API Resources for a consistent JSON format; FormRequests for validation; request/response fields use camelCase as in the specification.
+
+## What I would add with more time
+
+- Menu management endpoints for restaurants (create/update/delete menu items)
+- Order cancellation (`cancelled` status with rules)
+- Pagination and filtering for the order list
+- Laravel Policies instead of controller-level checks
+- Rate limiting on the auth endpoints
+- MySQL/PostgreSQL in Docker Compose for a production-like setup
+
+## AI tools
+
+I used an AI assistant (Claude) as a development aid for suggestions and code review.
