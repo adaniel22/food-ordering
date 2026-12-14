@@ -22,4 +22,7 @@ Route::get('restaurants/{restaurant}/menu', [RestaurantController::class, 'menu'
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('orders', [OrderController::class, 'store']);
+    Route::get('orders', [OrderController::class, 'index']);
+    Route::get('orders/{order}', [OrderController::class, 'show']);
+    Route::patch('orders/{order}', [OrderController::class, 'update']);
 });
